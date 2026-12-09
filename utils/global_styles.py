@@ -22,19 +22,35 @@ def get_global_styles(dark_mode: bool = False, brightness: int = 100) -> str:
     /* Keep Streamlit's top-right toolbar (Share, star, menu) visible & transparent */
     [data-testid="stHeader"] {{
         background-color: transparent !important;
+        height: 0 !important;
+        min-height: 0 !important;
         pointer-events: none;
     }}
     [data-testid="stHeader"] * {{
         pointer-events: auto;
     }}
 
-    /* Pull page content snug right below the GPS dock */
+    /* Eliminate invisible top flow gap from fixed dock wrappers & pull content snug */
     .block-container,
-    [data-testid="stAppViewBlockContainer"] {{
-        padding-top: 4.35rem !important;
+    [data-testid="stAppViewBlockContainer"],
+    [data-testid="stMainBlockContainer"] {{
+        padding-top: 3.1rem !important;
     }}
-    [data-testid="stMainBlockContainer"] > div:first-child {{
-        margin-top: -0.75rem !important;
+
+    [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {{
+        gap: 0.45rem !important;
+    }}
+
+    /* Collapse the empty document-flow slots left behind by the fixed gear & dock */
+    [data-testid="stElementContainer"]:has(.st-key-display_bar),
+    [data-testid="stElementContainer"]:has(.st-key-gps_nav_dock),
+    [data-testid="stLayoutWrapper"]:has(.st-key-display_bar),
+    [data-testid="stLayoutWrapper"]:has(.st-key-gps_nav_dock) {{
+        height: 0 !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
     }}
 
     /* Card & Container Styling */
@@ -47,15 +63,15 @@ def get_global_styles(dark_mode: bool = False, brightness: int = 100) -> str:
     /* 1. Isolated Top-Left Floating Settings Gear */
     .st-key-display_bar {{
         position: fixed !important;
-        top: 0.5rem !important;
+        top: 0.45rem !important;
         left: 0.75rem !important;
         z-index: 1000001 !important;
         width: auto !important;
     }}
     .st-key-display_bar button {{
         border-radius: 999px !important;
-        min-height: 48px !important;
-        padding: 0.4rem 0.85rem !important;
+        min-height: 46px !important;
+        padding: 0.35rem 0.85rem !important;
         font-size: 1.15rem !important;
         background: {dock_bg} !important;
         border: 1.5px solid {pill_border} !important;
@@ -65,7 +81,7 @@ def get_global_styles(dark_mode: bool = False, brightness: int = 100) -> str:
     /* 2. Centered Bubbly GPS Nav Dock spanning between Gear (left) & Toolbar (right) */
     .st-key-gps_nav_dock {{
         position: fixed !important;
-        top: 0.4rem !important;
+        top: 0.35rem !important;
         left: 50% !important;
         transform: translateX(-50%) !important;
         width: clamp(320px, calc(100vw - 340px), 1100px) !important;
@@ -75,7 +91,7 @@ def get_global_styles(dark_mode: bool = False, brightness: int = 100) -> str:
         -webkit-backdrop-filter: blur(12px) !important;
         border: 1px solid {pill_border} !important;
         border-radius: 26px !important;
-        padding: 0.35rem 0.65rem !important;
+        padding: 0.3rem 0.6rem !important;
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22) !important;
     }}
 
@@ -96,8 +112,8 @@ def get_global_styles(dark_mode: bool = False, brightness: int = 100) -> str:
     /* Chunky, Bubbly GPS Touch Buttons (~2x size) */
     .st-key-gps_nav_dock button {{
         border-radius: 20px !important;
-        min-height: 50px !important;
-        padding: 0.45rem 0.65rem !important;
+        min-height: 48px !important;
+        padding: 0.4rem 0.65rem !important;
         font-size: 1.05rem !important;
         font-weight: 700 !important;
         letter-spacing: 0.01em !important;
@@ -154,43 +170,41 @@ def apply_mobile_styles() -> None:
         /* Mobile Layout & Proportion Fixes (Phones <= 768px only) */
         @media (max-width: 768px) {
             .block-container,
-            [data-testid="stAppViewBlockContainer"] {
-                padding-top: 5.85rem !important;
+            [data-testid="stAppViewBlockContainer"],
+            [data-testid="stMainBlockContainer"] {
+                padding-top: 4.85rem !important;
                 padding-bottom: 1rem !important;
                 padding-left: 0.5rem !important;
                 padding-right: 0.5rem !important;
                 max-width: 100% !important;
             }
-            [data-testid="stMainBlockContainer"] > div:first-child {
-                margin-top: -0.65rem !important;
-            }
 
             /* Keep Gear isolated top-left on mobile */
             .st-key-display_bar {
-                top: 0.4rem !important;
+                top: 0.35rem !important;
                 left: 0.5rem !important;
             }
             .st-key-display_bar button {
-                min-height: 38px !important;
-                padding: 0.25rem 0.65rem !important;
-                font-size: 1rem !important;
+                min-height: 36px !important;
+                padding: 0.2rem 0.6rem !important;
+                font-size: 0.95rem !important;
             }
 
             /* Centered bubbly GPS dock below top bar */
             .st-key-gps_nav_dock {
-                top: 2.95rem !important;
+                top: 2.75rem !important;
                 left: 50% !important;
                 transform: translateX(-50%) !important;
                 width: 96vw !important;
-                padding: 0.3rem 0.35rem !important;
+                padding: 0.25rem 0.35rem !important;
                 border-radius: 20px !important;
             }
             .st-key-gps_nav_dock [data-testid="stHorizontalBlock"] {
                 gap: 0.25rem !important;
             }
             .st-key-gps_nav_dock button {
-                min-height: 42px !important;
-                padding: 0.25rem 0.15rem !important;
+                min-height: 40px !important;
+                padding: 0.2rem 0.15rem !important;
                 font-size: 0.8rem !important;
                 border-radius: 14px !important;
             }
