@@ -25,7 +25,6 @@ WEATHER_SETTINGS_FILE = os.path.join("data", "weather_settings.json")
 
 COMPACT_FORECAST_CSS = """
 <style>
-/* Cut 5-Day Forecast strip height roughly in half on To-Do page */
 .st-key-todo_forecast_strip {
     margin-top: -0.35rem !important;
     margin-bottom: -0.45rem !important;
@@ -623,8 +622,7 @@ def main():
     st.markdown(STYLES, unsafe_allow_html=True)
     st.markdown(WEATHER_STYLES, unsafe_allow_html=True)
     st.markdown(COMPACT_FORECAST_CSS, unsafe_allow_html=True)
-    if "todo_data" not in st.session_state:
-        st.session_state.todo_data = load_data()
+    st.session_state.todo_data = load_data()
 
     data = st.session_state.todo_data
     render_five_day_forecast()
