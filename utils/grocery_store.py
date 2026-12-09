@@ -1,7 +1,6 @@
-import json
-import os
+from utils.github_store import load_json_state, save_json_state
 
-DATA_FILE = os.path.join("data", "grocery_data.json")
+DATA_FILE = "data/grocery_data.json"
 
 DEFAULT_CATALOG = {
     "Produce": [
@@ -34,13 +33,13 @@ DEFAULT_CATALOG = {
 
 
 def load_data() -> dict:
-    if os.path.exists(DATA_FILE):
-        with open(DATA_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
+    loaded = load_json_state(DATA_FILE)
+    if isinstance(loaded, dict):
+        data = loaded
     else:
         data = {
             "selected_items": {},
-            "dinners": [{"meal": "", "link": ""} for _ in range(5)]
+            "dinners": [{"meal": "", "link": ""} for _ in range(5)],
         }
     data.setdefault("selected_items", {})
     data.setdefault("dinners", [{"meal": "", "link": ""} for _ in range(5)])
@@ -50,9 +49,7 @@ def load_data() -> dict:
 
 
 def save_data(data: dict) -> None:
-    os.makedirs(os.path.dirname(DATA_FILE), exist_ok=True)
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=4)
+    save_json_state(DATA_FILE, data)
 
 
 def get_catalog(data: dict) -> dict:
