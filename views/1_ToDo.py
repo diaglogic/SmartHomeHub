@@ -23,6 +23,67 @@ from utils.weather_styles import WEATHER_STYLES
 
 WEATHER_SETTINGS_FILE = os.path.join("data", "weather_settings.json")
 
+COMPACT_FORECAST_CSS = """
+<style>
+/* Cut 5-Day Forecast strip height roughly in half on To-Do page */
+.st-key-todo_forecast_strip {
+    margin-top: -0.35rem !important;
+    margin-bottom: -0.45rem !important;
+}
+.st-key-todo_forecast_strip .forecast-card {
+    padding: 0.22rem 0.3rem !important;
+    line-height: 1.05 !important;
+    min-height: 0 !important;
+    border-radius: 8px !important;
+}
+.st-key-todo_forecast_strip .forecast-day {
+    font-size: 0.72rem !important;
+    margin-bottom: 1px !important;
+}
+.st-key-todo_forecast_strip .forecast-icon {
+    font-size: 1.05rem !important;
+    margin: 0 !important;
+    line-height: 1.0 !important;
+}
+.st-key-todo_forecast_strip .forecast-cond {
+    display: none !important;
+}
+.st-key-todo_forecast_strip .forecast-temps {
+    font-size: 0.78rem !important;
+    margin: 1px 0 !important;
+}
+.st-key-todo_forecast_strip .forecast-rain {
+    font-size: 0.65rem !important;
+    margin: 0 !important;
+}
+.st-key-todo_forecast_strip .forecast-moon-divider {
+    margin-top: 2px !important;
+    padding-top: 2px !important;
+    font-size: 0.62rem !important;
+}
+.st-key-todo_forecast_strip .forecast-moon-divider span:last-child {
+    display: none !important;
+}
+@media (max-width: 768px) {
+    .st-key-todo_forecast_strip .forecast-card {
+        padding: 0.18rem 0.1rem !important;
+    }
+    .st-key-todo_forecast_strip .forecast-day {
+        font-size: 0.62rem !important;
+    }
+    .st-key-todo_forecast_strip .forecast-icon {
+        font-size: 0.92rem !important;
+    }
+    .st-key-todo_forecast_strip .forecast-temps {
+        font-size: 0.66rem !important;
+    }
+    .st-key-todo_forecast_strip .forecast-rain {
+        font-size: 0.56rem !important;
+    }
+}
+</style>
+"""
+
 
 def _load_weather_prefs() -> tuple[str, bool]:
     if os.path.exists(WEATHER_SETTINGS_FILE):
@@ -62,26 +123,27 @@ def render_five_day_forecast():
             st.caption("No forecast days available.")
             return
 
-        cols = st.columns(len(forecast_days))
-        for idx, (col, day) in enumerate(zip(cols, forecast_days)):
-            m_day = moon_forecast[idx] if idx < len(moon_forecast) else {}
-            m_icon = m_day.get("icon", "")
-            m_name = m_day.get("name", "")
-            with col:
-                card_html = (
-                    '<div class="forecast-card">'
-                    f'<div class="forecast-day">{day["day"]}</div>'
-                    f'<div class="forecast-icon">{day["icon"]}</div>'
-                    f'<div class="forecast-cond">{day["condition"]}</div>'
-                    f'<div class="forecast-temps">{day["high"]}° / {day["low"]}°</div>'
-                    f'<div class="forecast-rain">💧 {day["precip_chance"]}%</div>'
-                    '<div class="forecast-moon-divider">'
-                    f'<span class="forecast-moon-icon">{m_icon}</span>'
-                    f'<span>{m_name}</span>'
-                    '</div>'
-                    '</div>'
-                )
-                st.markdown(card_html, unsafe_allow_html=True)
+        with st.container(key="todo_forecast_strip"):
+            cols = st.columns(len(forecast_days))
+            for idx, (col, day) in enumerate(zip(cols, forecast_days)):
+                m_day = moon_forecast[idx] if idx < len(moon_forecast) else {}
+                m_icon = m_day.get("icon", "")
+                m_name = m_day.get("name", "")
+                with col:
+                    card_html = (
+                        '<div class="forecast-card">'
+                        f'<div class="forecast-day">{day["day"]}</div>'
+                        f'<div class="forecast-icon">{day["icon"]}</div>'
+                        f'<div class="forecast-cond">{day["condition"]}</div>'
+                        f'<div class="forecast-temps">{day["high"]}° / {day["low"]}°</div>'
+                        f'<div class="forecast-rain">💧 {day["precip_chance"]}%</div>'
+                        '<div class="forecast-moon-divider">'
+                        f'<span class="forecast-moon-icon">{m_icon}</span>'
+                        f'<span>{m_name}</span>'
+                        '</div>'
+                        '</div>'
+                    )
+                    st.markdown(card_html, unsafe_allow_html=True)
 
 
 def clear_all_scheduled():
@@ -560,6 +622,7 @@ def render_catalog(data):
 def main():
     st.markdown(STYLES, unsafe_allow_html=True)
     st.markdown(WEATHER_STYLES, unsafe_allow_html=True)
+    st.markdown(COMPACT_FORECAST_CSS, unsafe_allow_html=True)
     if "todo_data" not in st.session_state:
         st.session_state.todo_data = load_data()
 
