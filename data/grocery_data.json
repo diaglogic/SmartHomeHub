@@ -1,0 +1,116 @@
+{
+    "selected_items": {},
+    "dinners": [
+        {
+            "meal": "",
+            "link": ""
+        },
+        {
+            "meal": "",
+            "link": ""
+        },
+        {
+            "meal": "",
+            "link": ""
+        },
+        {
+            "meal": "",
+            "link": ""
+        },
+        {
+            "meal": "",
+            "link": ""
+        }
+    ],
+    "custom_items": {
+        "Oriental": [
+            "Jasmine Rice",
+            "Seaweed",
+            "Spicy Mayo",
+            "Soy Sauce",
+            "Sesame Oil",
+            "Ramen",
+            "Basmati Rice"
+        ],
+        "Dyer Beef": [
+            "Ground Beef",
+            "Chorizo",
+            "Steak",
+            "Roast",
+            "Soup Bones"
+        ],
+        "Produce": [
+            "cabbage",
+            "artichokes",
+            "Celery",
+            "Cucumber",
+            "strawberries",
+            "Grapes",
+            "Asparagus"
+        ],
+        "Meat & Deli": [
+            "Turkey Bacon",
+            "Chicken Wings",
+            "Fish",
+            "Deli Pickles",
+            "Deli Cheese",
+            "Rotissirie Chicken",
+            "Deli Bread"
+        ],
+        "Dairy & Eggs": [
+            "Ice Cream",
+            "Creamer",
+            "Canned Biscuits",
+            "Cookie Dough",
+            "Shredded Cheese",
+            "String Cheese",
+            "Fudgecicle",
+            "Drumsticks"
+        ],
+        "Household": [
+            "Sponge Heads",
+            "Rubber Gloves",
+            "Lysol Wipes",
+            "Laundry Detergent",
+            "Kids And Pets (Cleaner)",
+            "Kali Lightbulb",
+            "Fridge Water Filter",
+            "HVAC Filter",
+            "Lightbulbs",
+            "Batteries",
+            "Tape"
+        ],
+        "Frozen & Drinks": [
+            "Soda",
+            "Sparkling Water",
+            "Liquor",
+            "Wine",
+            "Beer",
+            "Green Tea",
+            "Pot Pies",
+            "Frozen Meals"
+        ],
+        "Pets": [
+            "Dry Dog Food",
+            "Wet Dog Food"
+        ]
+    },
+    "removed_items": {
+        "Meat & Deli": [
+            "Ground Beef",
+            "Bacon",
+            "Chicken Thighs",
+            "Pork Chops",
+            "Sausage"
+        ],
+        "Produce": [
+            "Cilantro"
+        ],
+        "Dairy & Eggs": [
+            "Cheddar Cheese"
+        ],
+        "Frozen & Drinks": [
+            "Ice Cream"
+        ]
+    }
+}
