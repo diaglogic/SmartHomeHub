@@ -34,21 +34,21 @@ def build_fear_greed_dial(score: float, rating: str, delta: float | None, dark_m
         go.Indicator(
             mode="gauge+number+delta" if delta is not None else "gauge+number",
             value=score,
-            number={"font": {"size": 34, "color": text_color}},
+            number={"font": {"size": 20, "color": text_color}},
             delta={
                 "reference": round(score - delta, 1),
                 "increasing": {"color": "#22c55e"},
                 "decreasing": {"color": "#ef4444"},
-                "font": {"size": 14},
+                "font": {"size": 10},
             }
             if delta is not None
             else None,
             title={
                 "text": (
-                    f"<b style='color:{text_color}'>CNN Fear & Greed</b><br>"
-                    f"<span style='font-size:15px;color:{sub_color}'>{rating}</span>"
+                    f"<b style='color:{text_color}'>CNN Fear & Greed</b>"
+                    f"<span style='font-size:11px;color:{sub_color}'> · {rating}</span>"
                 ),
-                "font": {"size": 16, "color": text_color},
+                "font": {"size": 12, "color": text_color},
             },
             gauge={
                 "axis": {
@@ -58,7 +58,7 @@ def build_fear_greed_dial(score: float, rating: str, delta: float | None, dark_m
                     "ticktext": ["0", "25", "45", "55", "75", "100"],
                     "tickwidth": 1,
                     "tickcolor": sub_color,
-                    "tickfont": {"color": sub_color},
+                    "tickfont": {"size": 8, "color": sub_color},
                 },
                 "bar": {"color": bar_color, "thickness": 0.22},
                 "bgcolor": "rgba(0,0,0,0)",
@@ -71,7 +71,7 @@ def build_fear_greed_dial(score: float, rating: str, delta: float | None, dark_m
                     {"range": [75, 100], "color": "#22c55e"},
                 ],
                 "threshold": {
-                    "line": {"color": needle_color, "width": 4},
+                    "line": {"color": needle_color, "width": 3},
                     "thickness": 0.85,
                     "value": score,
                 },
@@ -79,8 +79,8 @@ def build_fear_greed_dial(score: float, rating: str, delta: float | None, dark_m
         )
     )
     fig.update_layout(
-        height=255,
-        margin=dict(l=20, r=20, t=70, b=10),
+        height=115,
+        margin=dict(l=8, r=8, t=28, b=2),
         paper_bgcolor="rgba(0,0,0,0)",
         font=dict(color=text_color),
     )
@@ -135,54 +135,27 @@ def build_candlestick_chart(df, label: str, name: str, dark_mode: bool = False) 
 def main():
     dark_mode = st.session_state.get(
         "hub_settings", {}).get("dark_mode", False)
-    col_left, col_fg, col_refresh = st.columns([3.3, 1.9, 0.85])
 
-    with col_left:
+    # Inject Refresh button into the top-left global Settings Gear
+    gear_slot = st.session_state.get("page_settings_slot")
+    if gear_slot is not None:
+        with gear_slot:
+            st.divider()
+            if st.button("🔄 Refresh Market Data", key="trade_gear_refresh_btn", use_container_width=True):
+                get_cached_feed.clear()
+                get_cached_fg.clear()
+                get_cached_futures.clear()
+                st.rerun()
+
+    # Header row: Market & Futures Wire on left + compact CNN Fear & Greed dial right beside it
+    hdr_left, hdr_fg = st.columns([2.2, 1.3], vertical_alignment="center")
+    with hdr_left:
         st.title("Market & Futures Wire")
         st.caption(
             "Popup-free headlines from MarketWatch, Yahoo Finance, FT & CME Group"
         )
 
-        futures_data = get_cached_futures()
-        with st.container(border=True):
-            if futures_data:
-                metric_cols = st.columns(len(futures_data))
-                for idx, (label, info) in enumerate(futures_data.items()):
-                    dec = info["decimals"]
-                    price_fmt = f"{info['price']:,.{dec}f}"
-                    delta_fmt = f"{info['pct_change']:+.2f}%"
-                    with metric_cols[idx]:
-                        st.metric(
-                            label=label,
-                            value=price_fmt,
-                            delta=delta_fmt,
-                        )
-
-                chart_choice = st.segmented_control(
-                    "Select Candlestick Chart",
-                    options=list(futures_data.keys()),
-                    default=list(futures_data.keys())[0],
-                    label_visibility="collapsed",
-                    key="trade_candle_choice",
-                )
-                if chart_choice and chart_choice in futures_data:
-                    selected_info = futures_data[chart_choice]
-                    candle_fig = build_candlestick_chart(
-                        selected_info["candles"],
-                        chart_choice,
-                        selected_info["name"],
-                        dark_mode=dark_mode,
-                    )
-                    st.plotly_chart(
-                        candle_fig,
-                        use_container_width=True,
-                        config={"displayModeBar": False},
-                    )
-            else:
-                st.caption("Live futures quotes temporarily unavailable.")
-
-    with col_fg:
-        st.write("")
+    with hdr_fg:
         fg = get_cached_fg()
         if fg:
             dial_fig = build_fear_greed_dial(
@@ -199,14 +172,48 @@ def main():
         else:
             st.metric(label="CNN Fear & Greed", value="Unavailable")
 
-    with col_refresh:
-        st.write("")
-        if st.button("🔄 Refresh", key="trade_refresh_btn", use_container_width=True):
-            get_cached_feed.clear()
-            get_cached_fg.clear()
-            get_cached_futures.clear()
-            st.rerun()
+    # Candlestick & Futures Ticker Box directly underneath header + dial
+    futures_data = get_cached_futures()
+    with st.container(border=True):
+        if futures_data:
+            metric_cols = st.columns(len(futures_data))
+            for idx, (label, info) in enumerate(futures_data.items()):
+                dec = info["decimals"]
+                price_fmt = f"{info['price']:,.{dec}f}"
+                delta_fmt = f"{info['pct_change']:+.2f}%"
+                with metric_cols[idx]:
+                    st.metric(
+                        label=label,
+                        value=price_fmt,
+                        delta=delta_fmt,
+                    )
 
+            chart_choice = st.segmented_control(
+                "Select Candlestick Chart",
+                options=list(futures_data.keys()),
+                default=list(futures_data.keys())[0],
+                label_visibility="collapsed",
+                key="trade_candle_choice",
+            )
+            if chart_choice and chart_choice in futures_data:
+                selected_info = futures_data[chart_choice]
+                candle_fig = build_candlestick_chart(
+                    selected_info["candles"],
+                    chart_choice,
+                    selected_info["name"],
+                    dark_mode=dark_mode,
+                )
+                st.plotly_chart(
+                    candle_fig,
+                    use_container_width=True,
+                    config={"displayModeBar": False},
+                )
+        else:
+            st.caption("Live futures quotes temporarily unavailable.")
+
+    # Controls section relocated directly beneath the candlestick box
+    ctrl_col, _ = st.columns([1.2, 3.8])
+    with ctrl_col:
         with st.popover("⚙️ Controls", use_container_width=True):
             selected_outlets = st.multiselect(
                 "Outlets",
