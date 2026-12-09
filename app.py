@@ -1,7 +1,7 @@
 import json
 import os
 import streamlit as st
-from utils.global_styles import get_global_styles
+from utils.global_styles import get_global_styles, apply_mobile_styles
 
 HUB_SETTINGS_FILE = os.path.join("data", "hub_settings.json")
 
@@ -84,5 +84,6 @@ st.markdown(
     ),
     unsafe_allow_html=True,
 )
+apply_mobile_styles()
 
 pg.run()
