@@ -256,4 +256,253 @@ def render_scheduled_tasks(data):
                             st.session_state.selected_cal_date = None
                             st.rerun()
             else:
-                st.
+                st.markdown(
+                    '<div class="sched-meta-line" style="font-weight:700; margin-bottom:4px;">📌 Next 7 Days</div>',
+                    unsafe_allow_html=True,
+                )
+
+            if gcal_error:
+                st.warning(f"Google Calendar sync error: {gcal_error}")
+
+            if not visible_entries:
+                msg = (
+                    f"No tasks on {selected_iso}."
+                    if selected_iso
+                    else "No events scheduled in the next 7 days."
+                )
+                st.markdown(
+                    f'<div class="sched-empty-center">{msg}</div>', unsafe_allow_html=True)
+            else:
+                with st.container(key="sched_list_box"):
+                    for idx, entry in enumerate(visible_entries):
+                        st.markdown('<div class="sched-item-row">',
+                                    unsafe_allow_html=True)
+                        c_txt, c_del = st.columns(
+                            [0.9, 0.1], vertical_alignment="center")
+                        date_str = entry.get("date", "")
+                        short_date = _format_short_date(date_str, today)
+                        who_str = entry.get("who", "")
+                        task_str = entry.get("task", "")
+                        source = entry.get("source", "local")
+                        repeat_lbl = entry.get("repeat", "Does not repeat")
+
+                        if source == "gcal":
+                            src_badge = '<span class="sched-badge-gcal">Google</span>'
+                        elif repeat_lbl != "Does not repeat":
+                            src_badge = f'<span class="sched-badge">{repeat_lbl}</span>'
+                        else:
+                            src_badge = ""
+
+                        c_txt.markdown(
+                            f'<div class="sched-card-clean">'
+                            f'<div class="sched-meta-line">'
+                            f'<span class="sched-badge">{short_date}</span>'
+                            f'<span class="sched-badge">{who_str}</span>'
+                            f'{src_badge}'
+                            f'</div>'
+                            f'<div class="sched-task-line">{task_str}</div>'
+                            f'</div>',
+                            unsafe_allow_html=True,
+                        )
+                        del_key = f"del_sched_{source}_{idx}_{date_str}_{task_str}"
+                        if c_del.button("✕", key=del_key, help="Remove scheduled task"):
+                            if source == "gcal":
+                                try:
+                                    delete_google_calendar_event(
+                                        entry.get("event_id"),
+                                        entry.get("calendar_id", "primary"),
+                                    )
+                                    st.session_state.pop("gcal_events", None)
+                                except Exception as exc:
+                                    st.error(
+                                        f"Could not delete Google Calendar event: {exc}")
+                            else:
+                                orig_list = data.get("scheduled_tasks", [])
+                                raw_entry = entry.get("raw")
+                                for orig_i, orig_entry in enumerate(orig_list):
+                                    if orig_entry == raw_entry:
+                                        orig_list.pop(orig_i)
+                                        break
+                                save_data(data)
+                            st.rerun()
+                        st.markdown("</div>", unsafe_allow_html=True)
+
+            _, add_col, _ = st.columns(
+                [0.5, 2, 0.5], vertical_alignment="center")
+            with add_col:
+                with st.popover("➕ Add Scheduled Task", use_container_width=True):
+                    with st.form("add_scheduled_form", clear_on_submit=True):
+                        default_d = selected_date if selected_date else today
+                        task_date = st.date_input("Date", value=default_d)
+                        who = st.selectbox("For", ["Both", "Kyle", "Kait"])
+                        repeat_choice = st.selectbox("Repeat", REPEAT_OPTIONS)
+                        task_desc = st.text_input(
+                            "Task / Appointment", placeholder="e.g. Dentist, Vet, Electric Bill")
+                        sync_gcal = st.checkbox(
+                            "Add to Google Calendar",
+                            value=is_signed_in,
+                            disabled=not is_signed_in,
+                        )
+                        b1, b2 = st.columns(2)
+                        submitted = b1.form_submit_button(
+                            "Save Scheduled Task", use_container_width=True)
+                        b2.form_submit_button(
+                            "Remove Local Tasks",
+                            on_click=clear_all_scheduled,
+                            use_container_width=True,
+                        )
+                        if submitted and task_desc.strip():
+                            if is_signed_in and sync_gcal:
+                                try:
+                                    create_google_calendar_event(
+                                        task_date,
+                                        who,
+                                        task_desc.strip(),
+                                        repeat_choice,
+                                    )
+                                    st.session_state.pop("gcal_events", None)
+                                except Exception as exc:
+                                    st.error(
+                                        f"Could not add to Google Calendar: {exc}")
+                            else:
+                                data.setdefault("scheduled_tasks", []).append(
+                                    {
+                                        "date": task_date.isoformat(),
+                                        "who": who,
+                                        "repeat": repeat_choice,
+                                        "task": task_desc.strip(),
+                                    }
+                                )
+                                save_data(data)
+                            st.rerun()
+
+
+def render_todo_box(data):
+    assigned = data.get("assigned_tasks", {"Kyle": [], "Kait": []})
+    kyle_tasks = assigned.get("Kyle", [])
+    kait_tasks = assigned.get("Kait", [])
+
+    with st.container(key="todo_box"):
+        st.markdown(
+            '<div class="todo-title">✅ Current To Do List</div>', unsafe_allow_html=True)
+        col_kyle, col_kait = st.columns(
+            2, gap="large", vertical_alignment="top")
+
+        with col_kyle:
+            st.markdown(
+                '<div class="todo-col-title">Kyle\'s Tasks</div>', unsafe_allow_html=True)
+            if not kyle_tasks:
+                st.caption("No tasks assigned.")
+            else:
+                for idx, task in enumerate(kyle_tasks):
+                    c_txt, c_btn = st.columns(
+                        [0.88, 0.12], vertical_alignment="center")
+                    c_txt.markdown(
+                        f'<div class="todo-line">• {task}</div>', unsafe_allow_html=True)
+                    if c_btn.button("✕", key=f"done_Kyle_{idx}_{task}", help="Mark done"):
+                        assigned["Kyle"].pop(idx)
+                        save_data(data)
+                        st.rerun()
+
+        with col_kait:
+            st.markdown(
+                '<div class="todo-col-title">Kait\'s Tasks</div>', unsafe_allow_html=True)
+            if not kait_tasks:
+                st.caption("No tasks assigned.")
+            else:
+                for idx, task in enumerate(kait_tasks):
+                    c_txt, c_btn = st.columns(
+                        [0.88, 0.12], vertical_alignment="center")
+                    c_txt.markdown(
+                        f'<div class="todo-line">• {task}</div>', unsafe_allow_html=True)
+                    if c_btn.button("✕", key=f"done_Kait_{idx}_{task}", help="Mark done"):
+                        assigned["Kait"].pop(idx)
+                        save_data(data)
+                        st.rerun()
+
+    _, c_clr, _ = st.columns([2.2, 1, 2.2])
+    with c_clr:
+        st.button("🗑️ Clear List", key="clear_todo_btn",
+                  on_click=clear_todo_list, use_container_width=True)
+
+
+def render_controls():
+    c_search, c_who, c_sched, c_input, c_rem, c_add = st.columns(
+        [2.6, 1.3, 1.1, 1.6, 0.75, 0.65], vertical_alignment="bottom"
+    )
+    with c_search:
+        st.text_input(
+            "Search Tasks",
+            key="search_query",
+            placeholder="🔍 Filter tasks or scheduled items...",
+            label_visibility="collapsed",
+        )
+    with c_who:
+        st.selectbox(
+            "Choose an option",
+            ["Kyle", "Kait"],
+            index=None,
+            placeholder="Choose an option",
+            key="assign_person",
+            label_visibility="collapsed",
+        )
+    with c_sched:
+        st.button(
+            "Schedule Task",
+            key="schedule_task_btn",
+            on_click=schedule_selected_tasks,
+            use_container_width=True,
+        )
+    with c_input:
+        st.text_input(
+            "Item name",
+            key="task_name_input",
+            placeholder="➕ Task name...",
+            label_visibility="collapsed",
+        )
+    with c_rem:
+        st.button(
+            "Remove",
+            key="remove_task_btn",
+            on_click=remove_catalog_task,
+            use_container_width=True,
+        )
+    with c_add:
+        st.button(
+            "Add",
+            key="add_task_btn",
+            on_click=add_custom_task,
+            use_container_width=True,
+        )
+
+
+def render_catalog(data):
+    catalog = get_catalog(data)
+    with st.container(key="catalog_box", height=280):
+        if not catalog:
+            st.info("No tasks in catalog. Add one above!")
+            return
+        num_cols = min(6, len(catalog))
+        cols = st.columns(num_cols, vertical_alignment="top")
+        for idx, (category, items) in enumerate(catalog.items()):
+            with cols[idx % num_cols]:
+                st.markdown(
+                    f'<div class="category-header">{category}</div>', unsafe_allow_html=True)
+                for item in items:
+                    st.checkbox(item, key=f"chk_{category}_{item}")
+
+
+def main():
+    st.markdown(STYLES, unsafe_allow_html=True)
+    if "todo_data" not in st.session_state:
+        st.session_state.todo_data = load_data()
+
+    data = st.session_state.todo_data
+    render_scheduled_tasks(data)
+    render_todo_box(data)
+    render_controls()
+    render_catalog(data)
+    components.html(LIVE_FILTER_JS, height=0)
+
+
+main()
