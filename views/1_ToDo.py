@@ -1,5 +1,6 @@
 import calendar as pycal
 import datetime
+import json
 import os
 import streamlit as st
 import streamlit.components.v1 as components
@@ -17,6 +18,70 @@ from utils.calendar_sync import (
 )
 from utils.todo_store import get_catalog, load_data, save_data
 from utils.todo_styles import LIVE_FILTER_JS, STYLES
+from utils.weather import get_current_weather, get_moon_forecast
+from utils.weather_styles import WEATHER_STYLES
+
+WEATHER_SETTINGS_FILE = os.path.join("data", "weather_settings.json")
+
+
+def _load_weather_prefs() -> tuple[str, bool]:
+    if os.path.exists(WEATHER_SETTINGS_FILE):
+        try:
+            with open(WEATHER_SETTINGS_FILE, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            city = cfg.get("default_city", "Trenton, GA")
+            is_f = cfg.get("unit", "Fahrenheit (°F)") == "Fahrenheit (°F)"
+            return city, is_f
+        except Exception:
+            pass
+    return "Trenton, GA", True
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def _cached_todo_weather(city_query: str, fahrenheit: bool) -> dict | None:
+    return get_current_weather(city_query, use_fahrenheit=fahrenheit)
+
+
+def render_five_day_forecast():
+    city, use_f = _load_weather_prefs()
+    with st.expander(f"🌤️ 5-Day Forecast ({city})", expanded=True):
+        try:
+            w_data = _cached_todo_weather(city, use_f)
+        except Exception as exc:
+            st.warning(f"Could not load forecast: {exc}")
+            return
+
+        if not w_data:
+            st.caption("Weather data unavailable.")
+            return
+
+        forecast_days = w_data.get("forecast", [])
+        moon_forecast = w_data.get("moon_forecast") or get_moon_forecast(days=5)
+
+        if not forecast_days:
+            st.caption("No forecast days available.")
+            return
+
+        cols = st.columns(len(forecast_days))
+        for idx, (col, day) in enumerate(zip(cols, forecast_days)):
+            m_day = moon_forecast[idx] if idx < len(moon_forecast) else {}
+            m_icon = m_day.get("icon", "")
+            m_name = m_day.get("name", "")
+            with col:
+                card_html = (
+                    '<div class="forecast-card">'
+                    f'<div class="forecast-day">{day["day"]}</div>'
+                    f'<div class="forecast-icon">{day["icon"]}</div>'
+                    f'<div class="forecast-cond">{day["condition"]}</div>'
+                    f'<div class="forecast-temps">{day["high"]}° / {day["low"]}°</div>'
+                    f'<div class="forecast-rain">💧 {day["precip_chance"]}%</div>'
+                    '<div class="forecast-moon-divider">'
+                    f'<span class="forecast-moon-icon">{m_icon}</span>'
+                    f'<span>{m_name}</span>'
+                    '</div>'
+                    '</div>'
+                )
+                st.markdown(card_html, unsafe_allow_html=True)
 
 
 def clear_all_scheduled():
@@ -494,10 +559,12 @@ def render_catalog(data):
 
 def main():
     st.markdown(STYLES, unsafe_allow_html=True)
+    st.markdown(WEATHER_STYLES, unsafe_allow_html=True)
     if "todo_data" not in st.session_state:
         st.session_state.todo_data = load_data()
 
     data = st.session_state.todo_data
+    render_five_day_forecast()
     render_scheduled_tasks(data)
     render_todo_box(data)
     render_controls()
