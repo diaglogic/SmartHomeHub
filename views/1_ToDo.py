@@ -209,18 +209,7 @@ def render_scheduled_tasks(data):
             with st.container(key="gcal_actions"):
                 if not GOOGLE_LIBS_AVAILABLE:
                     st.caption("Install Google Calendar packages to sync.")
-                elif not os.path.exists(CREDENTIALS_FILE):
-                    st.caption(
-                        "Add credentials.json to SmartHomeHub to sign in.")
-                elif not is_signed_in:
-                    if st.button("🔑 Sign in with Google", key="gcal_signin_btn", use_container_width=True):
-                        try:
-                            get_google_creds(interactive=True)
-                            st.session_state.pop("gcal_events", None)
-                            st.rerun()
-                        except Exception as exc:
-                            st.error(f"Google sign-in failed: {exc}")
-                else:
+                elif is_signed_in:
                     b_ref, b_out = st.columns(2)
                     if b_ref.button("🔄 Sync", key="gcal_refresh_btn", use_container_width=True):
                         st.session_state.pop("gcal_events", None)
@@ -230,6 +219,17 @@ def render_scheduled_tasks(data):
                             os.remove(TOKEN_FILE)
                         st.session_state.pop("gcal_events", None)
                         st.rerun()
+                elif not os.path.exists(CREDENTIALS_FILE):
+                    st.caption(
+                        "Add [google_token] in Streamlit Secrets or credentials.json locally to sign in.")
+                else:
+                    if st.button("🔑 Sign in with Google", key="gcal_signin_btn", use_container_width=True):
+                        try:
+                            get_google_creds(interactive=True)
+                            st.session_state.pop("gcal_events", None)
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(f"Google sign-in failed: {exc}")
 
         with list_col:
             if selected_iso:
