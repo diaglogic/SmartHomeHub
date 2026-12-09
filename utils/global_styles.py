@@ -224,4 +224,105 @@ def apply_mobile_styles() -> None:
             .st-key-cal_grid .cal-month-title {
                 font-size: 0.78rem !important;
             }
-            .st-key-cal_
+            .st-key-cal_grid .cal-dow {
+                font-size: 0.62rem !important;
+            }
+            .st-key-cal_grid button {
+                padding: 1px 0 !important;
+                font-size: 0.62rem !important;
+                min-height: 22px !important;
+                line-height: 1.0 !important;
+            }
+            .st-key-gcal_actions {
+                margin-top: 0.25rem !important;
+            }
+            .st-key-gcal_actions button {
+                font-size: 0.68rem !important;
+                min-height: 26px !important;
+                padding: 0.15rem 0.25rem !important;
+            }
+
+            /* Compact event rows next to calendar on mobile */
+            .sched-item-row [data-testid="stHorizontalBlock"] {
+                display: grid !important;
+                grid-template-columns: 1fr 24px !important;
+                gap: 2px !important;
+                align-items: center !important;
+            }
+            .sched-meta-line {
+                font-size: 0.64rem !important;
+                gap: 3px !important;
+            }
+            .sched-task-line {
+                font-size: 0.76rem !important;
+                line-height: 1.2 !important;
+            }
+            .sched-item-row button {
+                min-height: 22px !important;
+                padding: 0 !important;
+                font-size: 0.68rem !important;
+            }
+
+            /* Keep 5-Day Forecast row in 5 compact side-by-side cards */
+            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(5)):not(:has(> [data-testid="stColumn"]:nth-child(6))) {
+                display: grid !important;
+                grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+                gap: 0.25rem !important;
+            }
+            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(5)):not(:has(> [data-testid="stColumn"]:nth-child(6))) > [data-testid="stColumn"] {
+                width: 100% !important;
+                min-width: 0 !important;
+                padding: 0 !important;
+            }
+            .forecast-card {
+                padding: 0.35rem 0.2rem !important;
+                font-size: 0.7rem !important;
+                line-height: 1.15 !important;
+            }
+            .forecast-day { font-size: 0.72rem !important; }
+            .forecast-icon { font-size: 1.25rem !important; margin: 2px 0 !important; }
+            .forecast-cond { font-size: 0.65rem !important; }
+            .forecast-temps { font-size: 0.75rem !important; }
+            .forecast-rain, .forecast-moon-divider { font-size: 0.62rem !important; }
+
+            /* Keep 7-column calendar grid in 7 columns */
+            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(7)) {
+                display: grid !important;
+                grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+                gap: 2px !important;
+            }
+            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(7)) > [data-testid="stColumn"] {
+                width: 100% !important;
+                min-width: 0 !important;
+                padding: 0 !important;
+            }
+
+            /* Compact Weather Header, Metrics, and Astro/Sign Boxes */
+            .app-title-right {
+                font-size: 1.25rem !important;
+                text-align: right !important;
+            }
+            .moon-badge-2x {
+                font-size: 0.85rem !important;
+                padding: 0.25rem 0.5rem !important;
+            }
+            .location-title { font-size: 1.15rem !important; }
+            .location-cond { font-size: 0.85rem !important; }
+            [data-testid="stMetric"] {
+                padding: 0.35rem 0.45rem !important;
+            }
+            [data-testid="stMetricLabel"] { font-size: 0.78rem !important; }
+            [data-testid="stMetricValue"] { font-size: 1.25rem !important; }
+            [data-testid="stMetricDelta"] { font-size: 0.72rem !important; }
+
+            /* Compact general buttons & inputs */
+            .stButton > button {
+                padding: 0.3rem 0.5rem !important;
+                font-size: 0.8rem !important;
+                min-height: 32px !important;
+            }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
