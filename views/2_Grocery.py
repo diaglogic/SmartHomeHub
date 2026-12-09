@@ -278,8 +278,7 @@ def render_catalog(data):
 
 
 def main():
-    if "grocery_data" not in st.session_state:
-        st.session_state.grocery_data = load_data()
+    st.session_state.grocery_data = load_data()
 
     st.markdown(STYLES, unsafe_allow_html=True)
     render_dinners(st.session_state.grocery_data)
