@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 
 
 def get_global_styles(dark_mode: bool = False, brightness: int = 100) -> str:
@@ -121,109 +122,50 @@ def get_global_styles(dark_mode: bool = False, brightness: int = 100) -> str:
 
 
 def apply_mobile_styles() -> None:
+    # Force mobile browsers to render at a wider virtual viewport (~1050px) zoomed out,
+    # allowing pinch-to-zoom in/out naturally without oversized stacked widgets.
+    components.html(
+        """
+        <script>
+        (function() {
+            try {
+                const doc = window.parent.document;
+                const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+                    || window.parent.innerWidth <= 820;
+                if (isMobile) {
+                    let meta = doc.querySelector('meta[name="viewport"]');
+                    if (!meta) {
+                        meta = doc.createElement('meta');
+                        meta.name = 'viewport';
+                        doc.head.appendChild(meta);
+                    }
+                    meta.setAttribute(
+                        'content',
+                        'width=1050, initial-scale=0.36, minimum-scale=0.25, maximum-scale=5.0, user-scalable=yes'
+                    );
+                }
+            } catch (e) {}
+        })();
+        </script>
+        """,
+        height=0,
+    )
+
     st.markdown(
         """
         <style>
-        /* Mobile Responsiveness Overrides */
-        @media (max-width: 768px) {
-            /* Leave room below the gear + bubbly nav dock */
+        /* Compact sizing when viewed on narrow/scaled viewports */
+        @media (max-width: 1100px) {
             .block-container {
-                padding-top: 7.4rem !important;
+                padding-top: 4.8rem !important;
                 padding-bottom: 1rem !important;
-                padding-left: 0.55rem !important;
-                padding-right: 0.55rem !important;
+                padding-left: 0.85rem !important;
+                padding-right: 0.85rem !important;
                 max-width: 100% !important;
             }
 
-            /* Keep Gear isolated top-left on mobile */
-            .st-key-display_bar {
-                top: 0.45rem !important;
-                left: 0.5rem !important;
-            }
-            .st-key-display_bar button {
-                min-height: 40px !important;
-                padding: 0.25rem 0.65rem !important;
-                font-size: 1rem !important;
-            }
-
-            /* Full-width centered bubbly dock below the top bar so all 4 buttons stay large & readable */
             .st-key-gps_nav_dock {
-                top: 3.35rem !important;
-                left: 50% !important;
-                transform: translateX(-50%) !important;
-                width: 96vw !important;
-                padding: 0.35rem 0.4rem !important;
-                border-radius: 22px !important;
-            }
-            .st-key-gps_nav_dock [data-testid="stHorizontalBlock"] {
-                gap: 0.3rem !important;
-            }
-            .st-key-gps_nav_dock button {
-                min-height: 46px !important;
-                padding: 0.3rem 0.2rem !important;
-                font-size: 0.82rem !important;
-                border-radius: 16px !important;
-            }
-
-            /* Scale down banner titles and headers so they don't wrap awkwardly */
-            h1 {
-                font-size: 1.45rem !important;
-                line-height: 1.2 !important;
-            }
-            h2 {
-                font-size: 1.2rem !important;
-            }
-            h3 {
-                font-size: 1.05rem !important;
-            }
-
-            /* Keep 7-column calendar grids in 7 columns instead of stacking vertically */
-            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(7)) {
-                display: grid !important;
-                grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
-                gap: 2px !important;
-            }
-            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(7)) > [data-testid="stColumn"] {
-                width: 100% !important;
-                min-width: 0 !important;
-                padding: 0 !important;
-            }
-
-            /* Compact calendar buttons and day cells to fit 7 across a phone screen */
-            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(7)) button {
-                padding: 2px 0 !important;
-                font-size: 0.72rem !important;
-                min-height: 30px !important;
-                line-height: 1.1 !important;
-            }
-            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(7)) p,
-            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(7)) div {
-                font-size: 0.7rem !important;
-                line-height: 1.15 !important;
-                word-break: break-word !important;
-            }
-
-            /* Compact Weather Header & Metrics on Mobile */
-            .app-title-right {
-                font-size: 1.35rem !important;
-                text-align: center !important;
-            }
-            .moon-badge-2x {
-                justify-content: center !important;
-                font-size: 0.9rem !important;
-            }
-            [data-testid="stMetricValue"] {
-                font-size: 1.35rem !important;
-            }
-
-            /* Prevent horizontal scrollbars and make general buttons compact */
-            [data-testid="stHorizontalBlock"] {
-                gap: 0.4rem !important;
-            }
-            .stButton > button {
-                padding: 0.35rem 0.55rem !important;
-                font-size: 0.82rem !important;
-                min-height: 34px !important;
+                width: calc(100vw - 270px) !important;
             }
         }
         </style>
