@@ -1,204 +1,105 @@
-import calendar as pycal
-import datetime
+import json
 import os
 import streamlit as st
-import streamlit.components.v1 as components
+from utils.global_styles import get_global_styles, apply_mobile_styles
 
-from utils.calendar_sync import (
-    CREDENTIALS_FILE,
-    GOOGLE_LIBS_AVAILABLE,
-    REPEAT_OPTIONS,
-    TOKEN_FILE,
-    create_google_calendar_event,
-    delete_google_calendar_event,
-    expand_local_entries,
-    fetch_google_calendar_events,
-    get_google_creds,
-)
-from utils.todo_store import get_catalog, load_data, save_data
-from utils.todo_styles import LIVE_FILTER_JS, STYLES
+HUB_SETTINGS_FILE = os.path.join("data", "hub_settings.json")
 
 
-def clear_all_scheduled():
-    st.session_state.todo_data["scheduled_tasks"] = []
-    save_data(st.session_state.todo_data)
-
-
-def clear_todo_list():
-    st.session_state.todo_data["assigned_tasks"] = {"Kyle": [], "Kait": []}
-    save_data(st.session_state.todo_data)
-
-
-def schedule_selected_tasks():
-    person = st.session_state.get("assign_person")
-    if person not in ("Kyle", "Kait"):
-        return
-    data = st.session_state.todo_data
-    catalog = get_catalog(data)
-    target_list = data["assigned_tasks"].setdefault(person, [])
-    changed = False
-    for cat, items in catalog.items():
-        for item in items:
-            chk_key = f"chk_{cat}_{item}"
-            if st.session_state.get(chk_key, False):
-                if item not in target_list:
-                    target_list.append(item)
-                st.session_state[chk_key] = False
-                changed = True
-    if changed:
-        save_data(data)
-
-
-def add_custom_task():
-    new_task = (st.session_state.get("task_name_input") or "").strip()
-    if not new_task:
-        return
-    data = st.session_state.todo_data
-    cat = "General"
-    custom = data.setdefault("custom_tasks", {}).setdefault(cat, [])
-    if all(existing.lower() != new_task.lower() for existing in custom):
-        custom.append(new_task)
-    removed = data.get("removed_tasks", {}).get(cat, [])
-    data.setdefault("removed_tasks", {})[cat] = [
-        r for r in removed if r.lower() != new_task.lower()
-    ]
-    save_data(data)
-    st.session_state["task_name_input"] = ""
-
-
-def remove_catalog_task():
-    target = (st.session_state.get("task_name_input") or "").strip()
-    if not target:
-        return
-    data = st.session_state.todo_data
-    catalog = get_catalog(data)
-    target_lower = target.lower()
-    changed = False
-    for cat, items in catalog.items():
-        for item in items:
-            if item.lower() == target_lower:
-                if cat in data.get("custom_tasks", {}):
-                    data["custom_tasks"][cat] = [
-                        i for i in data["custom_tasks"][cat] if i.lower() != target_lower
-                    ]
-                    if not data["custom_tasks"][cat]:
-                        del data["custom_tasks"][cat]
-                removed = data.setdefault(
-                    "removed_tasks", {}).setdefault(cat, [])
-                if all(r.lower() != target_lower for r in removed):
-                    removed.append(item)
-                st.session_state[f"chk_{cat}_{item}"] = False
-                changed = True
-    if changed:
-        save_data(data)
-    st.session_state["task_name_input"] = ""
-
-
-def _format_short_date(date_iso: str, today: datetime.date) -> str:
-    try:
-        d_obj = datetime.date.fromisoformat(date_iso)
-        if d_obj == today:
-            return "Today"
-        if d_obj == today + datetime.timedelta(days=1):
-            return "Tomorrow"
-        return d_obj.strftime("%a %m/%d")
-    except ValueError:
-        return date_iso
-
-
-def render_scheduled_tasks(data):
-    today = datetime.date.today()
-    st.session_state.setdefault("cal_year", today.year)
-    st.session_state.setdefault("cal_month", today.month)
-    st.session_state.setdefault("selected_cal_date", None)
-
-    cal_year = st.session_state.cal_year
-    cal_month = st.session_state.cal_month
-    creds = get_google_creds(interactive=False)
-    is_signed_in = creds is not None
-
-    end_bound = datetime.date(cal_year, cal_month, pycal.monthrange(
-        cal_year, cal_month)[1]) + datetime.timedelta(days=31)
-    local_entries = expand_local_entries(
-        data.get("scheduled_tasks", []), end_bound)
-
-    gcal_entries = []
-    gcal_error = None
-    if is_signed_in:
-        cache_key = f"{cal_year}-{cal_month}"
+def load_hub_settings() -> dict:
+    if os.path.exists(HUB_SETTINGS_FILE):
         try:
-            if st.session_state.get("gcal_cache_key") != cache_key or "gcal_events" not in st.session_state:
-                st.session_state.gcal_events = fetch_google_calendar_events(
-                    cal_year, cal_month)
-                st.session_state.gcal_cache_key = cache_key
-            gcal_entries = st.session_state.gcal_events
-        except Exception as exc:
-            gcal_error = str(exc)
+            with open(HUB_SETTINGS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                return {
+                    "dark_mode": bool(data.get("dark_mode", False)),
+                    "brightness": int(data.get("brightness", 100)),
+                }
+        except (json.JSONDecodeError, OSError, ValueError):
+            pass
+    return {"dark_mode": False, "brightness": 100}
 
-    all_entries = sorted(
-        local_entries + gcal_entries,
-        key=lambda x: (x.get("date", ""), x.get("task", "").lower()),
-    )
-    event_dates = {e.get("date") for e in all_entries if e.get("date")}
 
-    selected_date = st.session_state.selected_cal_date
-    selected_iso = selected_date.isoformat() if selected_date else None
-    today_iso = today.isoformat()
-    week_end_iso = (today + datetime.timedelta(days=7)).isoformat()
+def save_hub_settings(settings: dict) -> None:
+    os.makedirs(os.path.dirname(HUB_SETTINGS_FILE), exist_ok=True)
+    with open(HUB_SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(settings, f, indent=2)
 
-    if selected_iso:
-        visible_entries = [
-            e for e in all_entries if e.get("date") == selected_iso]
-    else:
-        visible_entries = [
-            e for e in all_entries
-            if today_iso <= e.get("date", "") <= week_end_iso
-        ]
 
-    col_align = "top" if visible_entries else "bottom"
+st.set_page_config(
+    page_title="Home Command Hub",
+    page_icon="🏠",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
 
-    with st.expander("📅 Upcoming Week & Calendar", expanded=True):
-        cal_col, list_col = st.columns(
-            [1.15, 2.85], gap="medium", vertical_alignment=col_align)
+if "hub_settings" not in st.session_state:
+    st.session_state.hub_settings = load_hub_settings()
 
-        with cal_col:
-            with st.container(key="cal_grid"):
-                nav_prev, nav_lbl, nav_today, nav_next = st.columns(
-                    [0.55, 1.8, 0.9, 0.55], vertical_alignment="center")
-                if nav_prev.button("◀", key="cal_prev_btn", use_container_width=True):
-                    if cal_month == 1:
-                        st.session_state.cal_year = cal_year - 1
-                        st.session_state.cal_month = 12
-                    else:
-                        st.session_state.cal_month = cal_month - 1
-                    st.rerun()
-                nav_lbl.markdown(
-                    f'<div class="cal-month-title">{pycal.month_abbr[cal_month]} {cal_year}</div>',
-                    unsafe_allow_html=True,
-                )
-                if nav_today.button("Today", key="cal_today_btn", use_container_width=True):
-                    st.session_state.cal_year = today.year
-                    st.session_state.cal_month = today.month
-                    st.session_state.selected_cal_date = None
-                    st.rerun()
-                if nav_next.button("▶", key="cal_next_btn", use_container_width=True):
-                    if cal_month == 12:
-                        st.session_state.cal_year = cal_year + 1
-                        st.session_state.cal_month = 1
-                    else:
-                        st.session_state.cal_month = cal_month + 1
-                    st.rerun()
+settings = st.session_state.hub_settings
 
-                dow_cols = st.columns(7)
-                for idx, dow in enumerate(["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]):
-                    dow_cols[idx].markdown(
-                        f'<div class="cal-dow">{dow}</div>', unsafe_allow_html=True)
+todo_page = st.Page("views/1_ToDo.py", title="To-Do", icon="✅", default=True)
+grocery_page = st.Page("views/2_Grocery.py", title="Grocery", icon="🛒")
+weather_page = st.Page("views/3_Weather.py", title="Weather", icon="🌤️")
+trading_page = st.Page("views/4_Trading.py", title="Futures", icon="📈")
 
-                cal_matrix = pycal.Calendar(
-                    firstweekday=6).monthdayscalendar(cal_year, cal_month)
-                for w_idx, week in enumerate(cal_matrix):
-                    w_cols = st.columns(7)
-                    for d_idx, day_num in enumerate(week):
-                        with w_cols[d_idx]:
-                            if day_num == 0:
-                                st.markdown("&nbsp;", unsafe_allow_html=True)
+pg = st.navigation(
+    [todo_page, grocery_page, weather_page, trading_page],
+    position="hidden",
+)
+
+# 1. Isolated Top-Left Floating Settings Gear
+with st.container(key="display_bar"):
+    with st.popover("⚙️"):
+        btn_label = "☀️ Light Mode" if settings["dark_mode"] else "🌙 Dark Mode"
+        if st.button(btn_label, key="hub_dark_mode_btn", use_container_width=True):
+            settings["dark_mode"] = not settings["dark_mode"]
+            save_hub_settings(settings)
+            st.rerun()
+
+        new_brightness = st.slider(
+            "💡 Brightness",
+            min_value=50,
+            max_value=120,
+            value=settings["brightness"],
+            step=5,
+            format="%d%%",
+            key="hub_brightness_slider",
+        )
+        if new_brightness != settings["brightness"]:
+            settings["brightness"] = new_brightness
+            save_hub_settings(settings)
+            st.rerun()
+
+        st.session_state.page_settings_slot = st.container()
+
+# 2. Centered Bubbly GPS Nav Dock spanning between Gear (left) & Toolbar (right)
+with st.container(key="gps_nav_dock"):
+    nav_pages = [
+        (todo_page, "✅ To-Do", "nav_todo_btn"),
+        (grocery_page, "🛒 Grocery", "nav_groc_btn"),
+        (weather_page, "🌤️ Weather", "nav_weath_btn"),
+        (trading_page, "📈 Futures", "nav_trade_btn"),
+    ]
+    nav_cols = st.columns(len(nav_pages), vertical_alignment="center")
+    for col, (page_obj, label, btn_key) in zip(nav_cols, nav_pages):
+        with col:
+            if st.button(
+                label,
+                key=btn_key,
+                type="primary" if pg == page_obj else "secondary",
+                use_container_width=True,
+            ):
+                st.switch_page(page_obj)
+
+st.markdown(
+    get_global_styles(
+        dark_mode=settings["dark_mode"],
+        brightness=settings["brightness"],
+    ),
+    unsafe_allow_html=True,
+)
+apply_mobile_styles()
+
+pg.run()
