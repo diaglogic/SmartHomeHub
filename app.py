@@ -1,6 +1,7 @@
 import json
 import os
 import streamlit as st
+import streamlit.components.v1 as components
 from utils.global_styles import get_global_styles, apply_mobile_styles
 
 HUB_SETTINGS_FILE = os.path.join("data", "hub_settings.json")
@@ -28,7 +29,7 @@ def save_hub_settings(settings: dict) -> None:
 
 
 st.set_page_config(
-    page_title="Home Command Hub",
+    page_title="Bulli Home",
     page_icon="🏠",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -103,3 +104,21 @@ st.markdown(
 apply_mobile_styles()
 
 pg.run()
+
+components.html(
+    """
+    <script>
+    const setCleanTitle = () => {
+        if (window.parent.document.title !== "Bulli Home") {
+            window.parent.document.title = "Bulli Home";
+        }
+    };
+    setCleanTitle();
+    const titleEl = window.parent.document.querySelector("title");
+    if (titleEl) {
+        new MutationObserver(setCleanTitle).observe(titleEl, { childList: true });
+    }
+    </script>
+    """,
+    height=0,
+)
