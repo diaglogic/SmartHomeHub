@@ -39,19 +39,18 @@ if "hub_settings" not in st.session_state:
 
 settings = st.session_state.hub_settings
 
-todo_page = st.Page("views/1_ToDo.py",
-                    title="To-Do & Calendar", icon="✅", default=True)
-grocery_page = st.Page("views/2_Grocery.py", title="Grocery Notepad", icon="🛒")
-weather_page = st.Page("views/3_Weather.py",
-                       title="Trenton Weather", icon="🌤️")
-trading_page = st.Page("views/4_Trading.py", title="Futures & News", icon="📈")
+todo_page = st.Page("views/1_ToDo.py", title="To-Do", icon="✅", default=True)
+grocery_page = st.Page("views/2_Grocery.py", title="Grocery", icon="🛒")
+weather_page = st.Page("views/3_Weather.py", title="Weather", icon="🌤️")
+trading_page = st.Page("views/4_Trading.py", title="Futures", icon="📈")
 
+# Hide Streamlit's native nav tabs while keeping the top-right Share/Deploy toolbar visible
 pg = st.navigation(
     [todo_page, grocery_page, weather_page, trading_page],
-    position="top",
+    position="hidden",
 )
 
-# Floating top-left Gear Menu (Light/Dark + Brightness + Page-Specific Settings)
+# 1. Isolated Top-Left Floating Settings Gear
 with st.container(key="display_bar"):
     with st.popover("⚙️"):
         btn_label = "☀️ Light Mode" if settings["dark_mode"] else "🌙 Dark Mode"
@@ -75,6 +74,25 @@ with st.container(key="display_bar"):
             st.rerun()
 
         st.session_state.page_settings_slot = st.container()
+
+# 2. Centered Bubbly GPS Nav Bar spanning the top between the gear and top-right toolbar
+with st.container(key="gps_nav_dock"):
+    nav_pages = [
+        (todo_page, "✅ To-Do", "nav_todo_btn"),
+        (grocery_page, "🛒 Grocery", "nav_groc_btn"),
+        (weather_page, "🌤️ Weather", "nav_weath_btn"),
+        (trading_page, "📈 Futures", "nav_trade_btn"),
+    ]
+    nav_cols = st.columns(len(nav_pages), vertical_alignment="center")
+    for col, (page_obj, label, btn_key) in zip(nav_cols, nav_pages):
+        with col:
+            if st.button(
+                label,
+                key=btn_key,
+                type="primary" if pg == page_obj else "secondary",
+                use_container_width=True,
+            ):
+                st.switch_page(page_obj)
 
 st.markdown(
     get_global_styles(
