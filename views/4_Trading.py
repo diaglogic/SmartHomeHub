@@ -34,21 +34,22 @@ def build_fear_greed_dial(score: float, rating: str, delta: float | None, dark_m
         go.Indicator(
             mode="gauge+number+delta" if delta is not None else "gauge+number",
             value=score,
-            number={"font": {"size": 20, "color": text_color}},
+            domain={"x": [0.02, 0.98], "y": [0.0, 0.86]},
+            number={"font": {"size": 17, "color": text_color}},
             delta={
                 "reference": round(score - delta, 1),
                 "increasing": {"color": "#22c55e"},
                 "decreasing": {"color": "#ef4444"},
-                "font": {"size": 10},
+                "font": {"size": 9},
             }
             if delta is not None
             else None,
             title={
                 "text": (
                     f"<b style='color:{text_color}'>CNN Fear & Greed</b>"
-                    f"<span style='font-size:11px;color:{sub_color}'> · {rating}</span>"
+                    f"<span style='font-size:10px;color:{sub_color}'> · {rating}</span>"
                 ),
-                "font": {"size": 12, "color": text_color},
+                "font": {"size": 11, "color": text_color},
             },
             gauge={
                 "axis": {
@@ -58,9 +59,9 @@ def build_fear_greed_dial(score: float, rating: str, delta: float | None, dark_m
                     "ticktext": ["0", "25", "45", "55", "75", "100"],
                     "tickwidth": 1,
                     "tickcolor": sub_color,
-                    "tickfont": {"size": 8, "color": sub_color},
+                    "tickfont": {"size": 7, "color": sub_color},
                 },
-                "bar": {"color": bar_color, "thickness": 0.22},
+                "bar": {"color": bar_color, "thickness": 0.2},
                 "bgcolor": "rgba(0,0,0,0)",
                 "borderwidth": 0,
                 "steps": [
@@ -71,7 +72,7 @@ def build_fear_greed_dial(score: float, rating: str, delta: float | None, dark_m
                     {"range": [75, 100], "color": "#22c55e"},
                 ],
                 "threshold": {
-                    "line": {"color": needle_color, "width": 3},
+                    "line": {"color": needle_color, "width": 2.5},
                     "thickness": 0.85,
                     "value": score,
                 },
@@ -79,8 +80,8 @@ def build_fear_greed_dial(score: float, rating: str, delta: float | None, dark_m
         )
     )
     fig.update_layout(
-        height=115,
-        margin=dict(l=8, r=8, t=28, b=2),
+        height=96,
+        margin=dict(l=4, r=4, t=30, b=0),
         paper_bgcolor="rgba(0,0,0,0)",
         font=dict(color=text_color),
     )
@@ -147,8 +148,8 @@ def main():
                 get_cached_futures.clear()
                 st.rerun()
 
-    # Header row: Market & Futures Wire on left + compact CNN Fear & Greed dial right beside it
-    hdr_left, hdr_fg = st.columns([2.2, 1.3], vertical_alignment="center")
+    # Header row: Market & Futures Wire on left + wider, scaled-down CNN Fear & Greed dial beside it
+    hdr_left, hdr_fg = st.columns([1.85, 1.65], vertical_alignment="bottom")
     with hdr_left:
         st.title("Market & Futures Wire")
         st.caption(
@@ -156,6 +157,7 @@ def main():
         )
 
     with hdr_fg:
+        st.markdown('<div style="height: 0.45rem;"></div>', unsafe_allow_html=True)
         fg = get_cached_fg()
         if fg:
             dial_fig = build_fear_greed_dial(
