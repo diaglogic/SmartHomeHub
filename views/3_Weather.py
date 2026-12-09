@@ -47,6 +47,24 @@ def cached_weather(city_query: str, fahrenheit: bool) -> dict | None:
     return get_current_weather(city_query, use_fahrenheit=fahrenheit)
 
 
+def render_weather_gear_controls(settings: dict, unit_options: list[str], current_unit: str) -> None:
+    st.divider()
+    unit_choice = st.radio(
+        "Temperature Units",
+        unit_options,
+        index=unit_options.index(current_unit),
+        key="weather_unit_radio",
+    )
+    if unit_choice != current_unit:
+        settings["unit"] = unit_choice
+        save_settings(settings)
+        st.rerun()
+
+    if st.button("Clear Weather Cache", key="weather_clear_cache", use_container_width=True):
+        cached_weather.clear()
+        st.rerun()
+
+
 def main():
     settings = load_settings()
     unit_options = ["Fahrenheit (°F)", "Celsius (°C)"]
@@ -57,9 +75,14 @@ def main():
 
     st.markdown(WEATHER_STYLES, unsafe_allow_html=True)
 
+    # Inject Units & Cache controls into the global top-left floating gear popover
+    gear_slot = st.session_state.get("page_settings_slot")
+    if gear_slot is not None:
+        with gear_slot:
+            render_weather_gear_controls(settings, unit_options, current_unit)
+
     current_moon = get_moon_phase()
-    hdr_left, hdr_mid, hdr_right = st.columns(
-        [1.4, 2.4, 1.0], vertical_alignment="center")
+    hdr_left, hdr_mid = st.columns([1.4, 2.6], vertical_alignment="center")
     with hdr_left:
         st.markdown(
             f"""
@@ -73,22 +96,6 @@ def main():
     with hdr_mid:
         st.markdown(
             '<div class="app-title-right">Trenton Weather</div>', unsafe_allow_html=True)
-    with hdr_right:
-        with st.popover("⚙️ Units & Cache", use_container_width=True):
-            unit_choice = st.radio(
-                "Temperature Units",
-                unit_options,
-                index=unit_options.index(current_unit),
-                key="weather_unit_radio",
-            )
-            if unit_choice != current_unit:
-                settings["unit"] = unit_choice
-                save_settings(settings)
-                st.rerun()
-
-            if st.button("Clear Weather Cache", key="weather_clear_cache", use_container_width=True):
-                cached_weather.clear()
-                st.rerun()
 
     use_fahrenheit = current_unit == "Fahrenheit (°F)"
     city = st.text_input(
