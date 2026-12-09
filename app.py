@@ -5,6 +5,7 @@ import streamlit.components.v1 as components
 from utils.global_styles import get_global_styles, apply_mobile_styles
 
 HUB_SETTINGS_FILE = os.path.join("data", "hub_settings.json")
+LOGO_PATH = os.path.join("assets", "bulli_logo_full.png")
 
 
 def load_hub_settings() -> dict:
@@ -29,8 +30,8 @@ def save_hub_settings(settings: dict) -> None:
 
 
 st.set_page_config(
-    page_title="Bulli Home",
-    page_icon="🏠",
+    page_title="Bulli Home Smarthub",
+    page_icon=LOGO_PATH if os.path.exists(LOGO_PATH) else "🛡️",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -75,7 +76,14 @@ with st.container(key="display_bar"):
 
         st.session_state.page_settings_slot = st.container()
 
-# 2. Centered Bubbly GPS Nav Dock spanning between Gear (left) & Toolbar (right)
+# 2. Brand Logo Header
+if os.path.exists(LOGO_PATH):
+    with st.container(key="bulli_brand_header"):
+        _, logo_col, _ = st.columns([2, 1, 2])
+        with logo_col:
+            st.image(LOGO_PATH, use_container_width=True)
+
+# 3. Centered Bubbly GPS Nav Dock spanning between Gear (left) & Toolbar (right)
 with st.container(key="gps_nav_dock"):
     nav_pages = [
         (todo_page, "✅ To-Do", "nav_todo_btn"),
@@ -109,8 +117,8 @@ components.html(
     """
     <script>
     const setCleanTitle = () => {
-        if (window.parent.document.title !== "Bulli Home") {
-            window.parent.document.title = "Bulli Home";
+        if (window.parent.document.title !== "Bulli Home Smarthub") {
+            window.parent.document.title = "Bulli Home Smarthub";
         }
     };
     setCleanTitle();
