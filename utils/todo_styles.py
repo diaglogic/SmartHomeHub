@@ -6,11 +6,9 @@ STYLES = """
         color: var(--hub-text-banner) !important;
         border: 1px solid var(--hub-border-accent) !important;
         border-left: 5px solid var(--hub-border-accent) !important;
-        border-radius: 10px !important;
-        padding: 10px 16px !important;
-        margin: 0.1rem 0 6px !important;
-        max-height: 24vh !important;
-        overflow-y: auto !important;
+        border-radius: 12px !important;
+        padding: 12px 16px !important;
+        margin: 0.15rem 0 8px !important;
         box-shadow: var(--hub-shadow) !important;
     }
     .st-key-todo_box label,
@@ -26,9 +24,37 @@ STYLES = """
         color: var(--hub-text-banner) !important;
         border-bottom: 2px solid var(--hub-border-accent);
         padding-bottom: 4px;
-        margin-bottom: 6px;
+        margin-bottom: 8px;
         text-align: center;
     }
+
+    /* Rotating Chore Turn Card */
+    .rotate-pill-card {
+        background-color: var(--hub-bg-card) !important;
+        border: 1px solid var(--hub-border-accent) !important;
+        border-radius: 9px;
+        padding: 5px 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+    }
+    .rotate-task-name {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--hub-text-main) !important;
+    }
+    .rotate-turn-badge {
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background-color: var(--hub-bg-banner) !important;
+        color: #ffffff !important;
+        border: 1px solid var(--hub-border-accent) !important;
+    }
+
     .todo-col-title {
         font-family: 'Georgia', serif;
         font-size: 1rem;
@@ -42,7 +68,7 @@ STYLES = """
         font-family: 'Courier New', monospace;
         font-size: 0.92rem;
         color: var(--hub-text-banner) !important;
-        padding: 2px 0;
+        padding: 3px 0;
         border-bottom: 1px dashed var(--hub-border-accent);
         word-wrap: break-word;
     }
@@ -54,23 +80,24 @@ STYLES = """
         background-color: var(--hub-bg-banner-btn) !important;
         color: #ffffff !important;
         border: 1px solid var(--hub-border-accent) !important;
-        border-radius: 6px !important;
-        padding: 0 6px !important;
-        min-height: 1.45rem !important;
-        height: 1.45rem !important;
+        border-radius: 7px !important;
+        padding: 0 8px !important;
+        min-height: 1.65rem !important;
+        height: 1.65rem !important;
         line-height: 1 !important;
         font-size: 0.78rem !important;
+        white-space: nowrap !important;
     }
     .st-key-todo_box [data-testid="stBaseButton-secondary"]:hover,
     .st-key-todo_box button:hover {
-        background-color: #c94a4a !important;
-        border-color: #e07a5f !important;
+        background-color: #2e8b57 !important;
+        border-color: #66cdaa !important;
         color: #ffffff !important;
     }
 
     /* Centered Clear List button below To-Do box */
     .st-key-clear_todo_btn {
-        margin-bottom: 4px !important;
+        margin-bottom: 6px !important;
     }
     .st-key-clear_todo_btn button {
         background-color: var(--hub-bg-banner) !important;
@@ -163,14 +190,6 @@ STYLES = """
         font-size: 0.85rem !important;
         font-weight: 600 !important;
     }
-    [data-testid="stExpander"] .st-key-cal_grid button[data-testid="stBaseButton-secondary"] p,
-    [data-testid="stExpander"] .st-key-cal_grid button[data-testid="stBaseButton-secondary"] span,
-    [data-testid="stExpander"] .st-key-cal_grid button[kind="secondary"] p,
-    [data-testid="stExpander"] .st-key-cal_grid button[kind="secondary"] span {
-        color: var(--hub-text-main) !important;
-        font-size: 0.85rem !important;
-        font-weight: 600 !important;
-    }
     [data-testid="stExpander"] .st-key-cal_grid button[data-testid="stBaseButton-primary"],
     [data-testid="stExpander"] .st-key-cal_grid button[kind="primary"] {
         background-color: var(--hub-bg-banner) !important;
@@ -181,14 +200,6 @@ STYLES = """
         min-height: 1.6rem !important;
         height: 1.6rem !important;
         line-height: 1 !important;
-        font-size: 0.85rem !important;
-        font-weight: 700 !important;
-    }
-    [data-testid="stExpander"] .st-key-cal_grid button[data-testid="stBaseButton-primary"] p,
-    [data-testid="stExpander"] .st-key-cal_grid button[data-testid="stBaseButton-primary"] span,
-    [data-testid="stExpander"] .st-key-cal_grid button[kind="primary"] p,
-    [data-testid="stExpander"] .st-key-cal_grid button[kind="primary"] span {
-        color: #ffffff !important;
         font-size: 0.85rem !important;
         font-weight: 700 !important;
     }
@@ -218,12 +229,6 @@ STYLES = """
         background-color: #c94a4a !important;
         border-color: #e07a5f !important;
     }
-    .sched-row {
-        font-size: 0.9rem;
-        padding: 3px 0;
-        border-bottom: 1px dashed var(--hub-border-accent);
-        color: var(--hub-text-banner) !important;
-    }
     [data-testid="stExpander"] .sched-badge,
     [data-testid="stExpander"] .sched-badge-gcal {
         display: inline-block;
@@ -241,9 +246,9 @@ STYLES = """
     .st-key-catalog_box {
         background-color: var(--hub-bg-container) !important;
         border: 1px solid var(--hub-border-card) !important;
-        border-radius: 10px !important;
+        border-radius: 12px !important;
         padding: 12px 14px !important;
-        margin-top: 2px !important;
+        margin-top: 4px !important;
         box-shadow: var(--hub-shadow) !important;
     }
     .st-key-catalog_box > [data-testid="stVerticalBlock"] > [data-testid="stHorizontalBlock"] {
@@ -253,7 +258,7 @@ STYLES = """
         align-self: flex-start !important;
     }
     .category-header {
-        font-size: 1.02rem;
+        font-size: 1.0rem;
         font-weight: 700;
         color: var(--hub-text-accent);
         border-bottom: 2px solid var(--hub-border-accent);

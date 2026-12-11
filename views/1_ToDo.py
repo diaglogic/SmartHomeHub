@@ -16,7 +16,7 @@ from utils.calendar_sync import (
     fetch_google_calendar_events,
     get_google_creds,
 )
-from utils.todo_store import get_catalog, load_data, save_data
+from utils.todo_store import get_catalog, load_data, parse_natural_task, save_data
 from utils.todo_styles import LIVE_FILTER_JS, STYLES
 from utils.weather import get_current_weather, get_moon_forecast
 from utils.weather_styles import WEATHER_STYLES
@@ -116,7 +116,8 @@ def render_five_day_forecast():
             return
 
         forecast_days = w_data.get("forecast", [])
-        moon_forecast = w_data.get("moon_forecast") or get_moon_forecast(days=5)
+        moon_forecast = w_data.get(
+            "moon_forecast") or get_moon_forecast(days=5)
 
         if not forecast_days:
             st.caption("No forecast days available.")
@@ -155,69 +156,73 @@ def clear_todo_list():
     save_data(st.session_state.todo_data)
 
 
-def schedule_selected_tasks():
-    person = st.session_state.get("assign_person")
-    if person not in ("Kyle", "Kait"):
-        return
+def handle_quick_assign_or_schedule():
+    """
+    Handles both:
+    1) Checking items in the catalog and assigning to Kyle / Kait / Both.
+    2) Typing a natural-language task like 'Painting this Saturday' -> auto-schedules
+       on that date and syncs to Google Calendar when signed in.
+    """
+    person = st.session_state.get("assign_person") or "Kyle"
+    raw_text = (st.session_state.get("task_name_input") or "").strip()
     data = st.session_state.todo_data
     catalog = get_catalog(data)
-    target_list = data["assigned_tasks"].setdefault(person, [])
     changed = False
+
+    # 1. Assign any checked catalog items
+    targets = ["Kyle", "Kait"] if person == "Both" else [person]
     for cat, items in catalog.items():
         for item in items:
             chk_key = f"chk_{cat}_{item}"
             if st.session_state.get(chk_key, False):
-                if item not in target_list:
-                    target_list.append(item)
+                for p in targets:
+                    t_list = data["assigned_tasks"].setdefault(p, [])
+                    if item not in t_list:
+                        t_list.append(item)
                 st.session_state[chk_key] = False
                 changed = True
-    if changed:
-        save_data(data)
 
-
-def add_custom_task():
-    new_task = (st.session_state.get("task_name_input") or "").strip()
-    if not new_task:
-        return
-    data = st.session_state.todo_data
-    cat = "General"
-    custom = data.setdefault("custom_tasks", {}).setdefault(cat, [])
-    if all(existing.lower() != new_task.lower() for existing in custom):
-        custom.append(new_task)
-    removed = data.get("removed_tasks", {}).get(cat, [])
-    data.setdefault("removed_tasks", {})[cat] = [
-        r for r in removed if r.lower() != new_task.lower()
-    ]
-    save_data(data)
-    st.session_state["task_name_input"] = ""
-
-
-def remove_catalog_task():
-    target = (st.session_state.get("task_name_input") or "").strip()
-    if not target:
-        return
-    data = st.session_state.todo_data
-    catalog = get_catalog(data)
-    target_lower = target.lower()
-    changed = False
-    for cat, items in catalog.items():
-        for item in items:
-            if item.lower() == target_lower:
-                if cat in data.get("custom_tasks", {}):
-                    data["custom_tasks"][cat] = [
-                        i for i in data["custom_tasks"][cat] if i.lower() != target_lower
-                    ]
-                    if not data["custom_tasks"][cat]:
-                        del data["custom_tasks"][cat]
-                removed = data.setdefault(
-                    "removed_tasks", {}).setdefault(cat, [])
-                if all(r.lower() != target_lower for r in removed):
-                    removed.append(item)
-                st.session_state[f"chk_{cat}_{item}"] = False
+    # 2. Process typed text (natural-language date -> calendar, otherwise -> immediate to-do)
+    if raw_text:
+        clean_title, parsed_date = parse_natural_task(raw_text)
+        if parsed_date is not None:
+            creds = get_google_creds(interactive=False)
+            if creds is not None:
+                try:
+                    create_google_calendar_event(
+                        parsed_date,
+                        person,
+                        clean_title,
+                        "Does not repeat",
+                    )
+                    st.session_state.pop("gcal_events", None)
+                except Exception:
+                    data.setdefault("scheduled_tasks", []).append({
+                        "date": parsed_date.isoformat(),
+                        "who": person,
+                        "repeat": "Does not repeat",
+                        "task": clean_title,
+                    })
+                    changed = True
+            else:
+                data.setdefault("scheduled_tasks", []).append({
+                    "date": parsed_date.isoformat(),
+                    "who": person,
+                    "repeat": "Does not repeat",
+                    "task": clean_title,
+                })
                 changed = True
+        else:
+            for p in targets:
+                t_list = data["assigned_tasks"].setdefault(p, [])
+                if clean_title not in t_list:
+                    t_list.append(clean_title)
+            changed = True
+
+        st.session_state["task_name_input"] = ""
+
     if changed:
         save_data(data)
-    st.session_state["task_name_input"] = ""
 
 
 def _format_short_date(date_iso: str, today: datetime.date) -> str:
@@ -463,7 +468,7 @@ def render_scheduled_tasks(data):
                         who = st.selectbox("For", ["Both", "Kyle", "Kait"])
                         repeat_choice = st.selectbox("Repeat", REPEAT_OPTIONS)
                         task_desc = st.text_input(
-                            "Task / Appointment", placeholder="e.g. Dentist, Vet, Electric Bill")
+                            "Task / Appointment", placeholder="e.g. Painting, Vet, Electric Bill")
                         sync_gcal = st.checkbox(
                             "Add to Google Calendar",
                             value=is_signed_in,
@@ -507,10 +512,33 @@ def render_todo_box(data):
     assigned = data.get("assigned_tasks", {"Kyle": [], "Kait": []})
     kyle_tasks = assigned.get("Kyle", [])
     kait_tasks = assigned.get("Kait", [])
+    rotating = data.get("rotating_tasks", [])
 
     with st.container(key="todo_box"):
         st.markdown(
             '<div class="todo-title">✅ Current To Do List</div>', unsafe_allow_html=True)
+
+        # Shared Rotating Turn Bar (e.g. Feed the Dogs)
+        if rotating:
+            for r_idx, r_item in enumerate(rotating):
+                c_pill, c_swap = st.columns(
+                    [4.5, 1.1], gap="small", vertical_alignment="center")
+                turn_who = r_item.get("current_turn", "Kyle")
+                last_done = r_item.get("last_done", "")
+                last_txt = f" · Last: {last_done}" if last_done else ""
+                c_pill.markdown(
+                    f'<div class="rotate-pill-card">'
+                    f'<span class="rotate-task-name">🔄 {r_item.get("task", "Shared Chore")}</span>'
+                    f'<span class="rotate-turn-badge">Up Next: {turn_who}{last_txt}</span>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+                if c_swap.button("Done → Swap", key=f"rot_done_{r_idx}", use_container_width=True):
+                    r_item["current_turn"] = "Kait" if turn_who == "Kyle" else "Kyle"
+                    r_item["last_done"] = datetime.date.today().strftime("%m/%d")
+                    save_data(data)
+                    st.rerun()
+
         col_kyle, col_kait = st.columns(
             2, gap="large", vertical_alignment="top")
 
@@ -525,7 +553,7 @@ def render_todo_box(data):
                         [0.88, 0.12], vertical_alignment="center")
                     c_txt.markdown(
                         f'<div class="todo-line">• {task}</div>', unsafe_allow_html=True)
-                    if c_btn.button("✕", key=f"done_Kyle_{idx}_{task}", help="Mark done"):
+                    if c_btn.button("✓", key=f"done_Kyle_{idx}_{task}", help="Mark done"):
                         assigned["Kyle"].pop(idx)
                         save_data(data)
                         st.rerun()
@@ -541,7 +569,7 @@ def render_todo_box(data):
                         [0.88, 0.12], vertical_alignment="center")
                     c_txt.markdown(
                         f'<div class="todo-line">• {task}</div>', unsafe_allow_html=True)
-                    if c_btn.button("✕", key=f"done_Kait_{idx}_{task}", help="Mark done"):
+                    if c_btn.button("✓", key=f"done_Kait_{idx}_{task}", help="Mark done"):
                         assigned["Kait"].pop(idx)
                         save_data(data)
                         st.rerun()
@@ -552,63 +580,113 @@ def render_todo_box(data):
                   on_click=clear_todo_list, use_container_width=True)
 
 
-def render_controls():
-    c_search, c_who, c_sched, c_input, c_rem, c_add = st.columns(
-        [2.6, 1.3, 1.1, 1.6, 0.75, 0.65], vertical_alignment="bottom"
+def render_controls(data):
+    catalog = get_catalog(data)
+    c_search, c_input, c_who, c_go, c_manage = st.columns(
+        [2.2, 2.4, 1.1, 1.1, 1.0], gap="small", vertical_alignment="center"
     )
     with c_search:
         st.text_input(
             "Search Tasks",
             key="search_query",
-            placeholder="🔍 Filter tasks or scheduled items...",
+            placeholder="🔍 Filter tasks or calendar...",
+            label_visibility="collapsed",
+        )
+    with c_input:
+        st.text_input(
+            "Task or Date Phrase",
+            key="task_name_input",
+            placeholder="➕ Task or 'Painting this Saturday'...",
             label_visibility="collapsed",
         )
     with c_who:
         st.selectbox(
-            "Choose an option",
-            ["Kyle", "Kait"],
-            index=None,
-            placeholder="Choose an option",
+            "Assign To",
+            ["Kyle", "Kait", "Both"],
+            index=0,
             key="assign_person",
             label_visibility="collapsed",
         )
-    with c_sched:
+    with c_go:
         st.button(
-            "Schedule Task",
+            "Add / Sched",
             key="schedule_task_btn",
-            on_click=schedule_selected_tasks,
+            type="primary",
+            on_click=handle_quick_assign_or_schedule,
             use_container_width=True,
         )
-    with c_input:
-        st.text_input(
-            "Item name",
-            key="task_name_input",
-            placeholder="➕ Task name...",
-            label_visibility="collapsed",
-        )
-    with c_rem:
-        st.button(
-            "Remove",
-            key="remove_task_btn",
-            on_click=remove_catalog_task,
-            use_container_width=True,
-        )
-    with c_add:
-        st.button(
-            "Add",
-            key="add_task_btn",
-            on_click=add_custom_task,
-            use_container_width=True,
-        )
+    with c_manage:
+        with st.popover("⚙️ Manage", use_container_width=True):
+            st.markdown("**Catalog & Rotating Chores**")
+            with st.form("todo_manage_form", clear_on_submit=True, border=False):
+                mode = st.radio(
+                    "Action",
+                    ["Add to Catalog", "Add Rotating Chore", "Remove from Catalog"],
+                    horizontal=True,
+                )
+                sec_opts = list(catalog.keys()) + ["+ New Section"]
+                sec_choice = st.selectbox("Section", options=sec_opts)
+                new_sec = st.text_input(
+                    "New Section Name (if creating)", placeholder="e.g., Garage")
+                item_val = st.text_input(
+                    "Task Name", placeholder="e.g., Feed the Dogs")
+                if st.form_submit_button("Save", type="primary", use_container_width=True) and item_val.strip():
+                    clean_item = item_val.strip()
+                    if mode == "Add Rotating Chore":
+                        rot_list = data.setdefault("rotating_tasks", [])
+                        if all(r.get("task", "").lower() != clean_item.lower() for r in rot_list):
+                            rot_list.append(
+                                {"task": clean_item, "current_turn": "Kyle", "last_done": ""})
+                    elif mode == "Add to Catalog":
+                        cat_name = new_sec.strip() if sec_choice == "+ New Section" else sec_choice
+                        if cat_name:
+                            custom = data.setdefault(
+                                "custom_tasks", {}).setdefault(cat_name, [])
+                            if all(i.lower() != clean_item.lower() for i in custom):
+                                custom.append(clean_item)
+                            rem = data.get("removed_tasks", {}
+                                           ).get(cat_name, [])
+                            data.setdefault("removed_tasks", {})[cat_name] = [
+                                r for r in rem if r.lower() != clean_item.lower()
+                            ]
+                    elif mode == "Remove from Catalog":
+                        target_low = clean_item.lower()
+                        for cat, items in catalog.items():
+                            for itm in items:
+                                if itm.lower() == target_low:
+                                    if cat in data.get("custom_tasks", {}):
+                                        data["custom_tasks"][cat] = [
+                                            i for i in data["custom_tasks"][cat] if i.lower() != target_low
+                                        ]
+                                        if not data["custom_tasks"][cat]:
+                                            del data["custom_tasks"][cat]
+                                    rem_list = data.setdefault(
+                                        "removed_tasks", {}).setdefault(cat, [])
+                                    if all(r.lower() != target_low for r in rem_list):
+                                        rem_list.append(itm)
+                    save_data(data)
+                    st.rerun()
+
+            if data.get("rotating_tasks"):
+                st.divider()
+                st.caption("Active Rotating Chores:")
+                for idx, r_itm in enumerate(data["rotating_tasks"]):
+                    rc1, rc2 = st.columns([4, 1], vertical_alignment="center")
+                    rc1.write(
+                        f"🔄 {r_itm.get('task')} ({r_itm.get('current_turn')})")
+                    if rc2.button("✕", key=f"del_rot_{idx}"):
+                        data["rotating_tasks"].pop(idx)
+                        save_data(data)
+                        st.rerun()
 
 
 def render_catalog(data):
     catalog = get_catalog(data)
     with st.container(key="catalog_box", height=280):
         if not catalog:
-            st.info("No tasks in catalog. Add one above!")
+            st.info("No tasks in catalog. Add one via Manage!")
             return
-        num_cols = min(6, len(catalog))
+        num_cols = min(4, len(catalog))
         cols = st.columns(num_cols, vertical_alignment="top")
         for idx, (category, items) in enumerate(catalog.items()):
             with cols[idx % num_cols]:
@@ -628,7 +706,7 @@ def main():
     render_five_day_forecast()
     render_scheduled_tasks(data)
     render_todo_box(data)
-    render_controls()
+    render_controls(data)
     render_catalog(data)
     components.html(LIVE_FILTER_JS, height=0)
 
