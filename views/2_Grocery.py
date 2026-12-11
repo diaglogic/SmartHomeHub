@@ -25,6 +25,52 @@ def clear_all_dinners(data):
     save_data(data)
 
 
+def _sync_item_widgets(item: str, is_checked: bool, qty: int = 1):
+    """Keep all duplicate checkboxes/qty inputs across sections in sync."""
+    prefix_chk = "groc_chk_"
+    prefix_qty = "groc_qty_"
+    suffix = f"_{item}"
+    for key in list(st.session_state.keys()):
+        if key.startswith(prefix_chk) and key.endswith(suffix):
+            st.session_state[key] = is_checked
+        elif key.startswith(prefix_qty) and key.endswith(suffix):
+            if is_checked:
+                st.session_state[key] = qty
+            else:
+                st.session_state.pop(key, None)
+
+
+def _on_toggle_item(category: str, item: str):
+    data = st.session_state.grocery_data
+    selected = data["selected_items"]
+    chk_key = f"groc_chk_{category}_{item}"
+    checked = bool(st.session_state.get(chk_key, False))
+
+    st.session_state[f"groc_open_cat_{category}"] = True
+
+    if checked:
+        qty = selected.get(item, 1)
+        selected[item] = qty
+        _sync_item_widgets(item, True, qty)
+    else:
+        selected.pop(item, None)
+        _sync_item_widgets(item, False)
+
+    save_data(data)
+
+
+def _on_qty_change(category: str, item: str):
+    data = st.session_state.grocery_data
+    selected = data["selected_items"]
+    qty_key = f"groc_qty_{category}_{item}"
+    new_qty = int(st.session_state.get(qty_key, 1))
+
+    st.session_state[f"groc_open_cat_{category}"] = True
+    selected[item] = new_qty
+    _sync_item_widgets(item, True, new_qty)
+    save_data(data)
+
+
 def render_top_toolbar(data):
     c_store, c_shop, c_rec = st.columns(
         [3.2, 1.05, 1.05], vertical_alignment="center")
@@ -107,8 +153,11 @@ def render_notepad(data, active_store: str):
             grouped = {}
             matched_items = set()
             for category, cat_items in catalog.items():
-                cat_selected = [(item, filtered_selected[item])
-                                for item in cat_items if item in filtered_selected]
+                cat_selected = [
+                    (item, filtered_selected[item])
+                    for item in cat_items
+                    if item in filtered_selected and item not in matched_items
+                ]
                 if cat_selected:
                     grouped[category] = cat_selected
                     matched_items.update(item for item, _ in cat_selected)
@@ -123,7 +172,6 @@ def render_notepad(data, active_store: str):
                 note_open_key = f"groc_open_note_{category}"
                 st.session_state.setdefault(note_open_key, False)
 
-                # Static label prevents Streamlit from resetting expander state on rerun
                 with st.expander(f"{cat_icon} {category}", expanded=st.session_state[note_open_key]):
                     cols_per_row = 3
                     for i in range(0, len(cat_selected), cols_per_row):
@@ -152,12 +200,7 @@ def render_notepad(data, active_store: str):
                                 if c_done.button("✓", key=f"groc_del_{category}_{item}", help=f"Check off {item}"):
                                     st.session_state[note_open_key] = True
                                     data["selected_items"].pop(item, None)
-                                    for cat in catalog:
-                                        chk_key = f"groc_chk_{cat}_{item}"
-                                        if chk_key in st.session_state:
-                                            st.session_state[chk_key] = False
-                                        st.session_state.pop(
-                                            f"groc_qty_{cat}_{item}", None)
+                                    _sync_item_widgets(item, False)
                                     save_data(data)
                                     st.rerun()
 
@@ -168,11 +211,7 @@ def render_notepad(data, active_store: str):
             if st.button(clear_lbl, key="groc_clear_list", use_container_width=True):
                 for item in list(filtered_selected.keys()):
                     data["selected_items"].pop(item, None)
-                    for cat in catalog:
-                        chk_key = f"groc_chk_{cat}_{item}"
-                        if chk_key in st.session_state:
-                            st.session_state[chk_key] = False
-                        st.session_state.pop(f"groc_qty_{cat}_{item}", None)
+                    _sync_item_widgets(item, False)
                 save_data(data)
                 st.rerun()
 
@@ -243,14 +282,14 @@ def render_catalog(data, active_store: str):
                 chosen_sec = st.selectbox(
                     "1. Choose Section", options=sec_options, key="groc_simple_sec")
                 new_sec = st.text_input("New Section Name (only if creating new)",
-                                        placeholder="e.g., Spices & Rubs", key="groc_simple_new_sec")
+                                        placeholder="e.g., Dyer Beef", key="groc_simple_new_sec")
                 item_name = st.text_input(
-                    "2. Item Name", placeholder="e.g., Kosher Salt", key="groc_simple_item")
+                    "2. Item Name", placeholder="e.g., Ground Beef", key="groc_simple_item")
                 c_st, c_ic = st.columns([2, 1])
                 chosen_store = c_st.selectbox(
                     "3. Default Store", options=STORES, key="groc_simple_store")
                 custom_icon = c_ic.text_input(
-                    "Icon (opt)", placeholder="🧂", key="groc_simple_icon")
+                    "Icon (opt)", placeholder="🥩", key="groc_simple_icon")
 
                 b_add, b_rem = st.columns([2, 1])
                 add_clicked = b_add.form_submit_button(
@@ -268,6 +307,25 @@ def render_catalog(data, active_store: str):
                         removed_items = data.setdefault("removed_items", {})
 
                         if add_clicked:
+                            # Remove item from any OTHER section so duplicates don't exist
+                            for other_cat in list(custom_items.keys()):
+                                if other_cat.lower() != target_cat.lower():
+                                    custom_items[other_cat] = [
+                                        i for i in custom_items[other_cat] if i.lower() != clean_name.lower()
+                                    ]
+                                    if not custom_items[other_cat]:
+                                        custom_items.pop(other_cat, None)
+
+                            for def_cat, def_items in DEFAULT_CATALOG.items():
+                                if def_cat.lower() != target_cat.lower():
+                                    if any(i.lower() == clean_name.lower() for i in def_items):
+                                        rem_k = next(
+                                            (k for k in removed_items if k.lower() == def_cat.lower()), def_cat)
+                                        rem_l = removed_items.setdefault(
+                                            rem_k, [])
+                                        if not any(i.lower() == clean_name.lower() for i in rem_l):
+                                            rem_l.append(clean_name)
+
                             rem_cat_key = next(
                                 (k for k in removed_items if k.lower() == target_cat.lower()), None)
                             if rem_cat_key:
@@ -296,8 +354,9 @@ def render_catalog(data, active_store: str):
                                 data.setdefault("item_icons", {})[
                                     canonical_name] = custom_icon.strip()
 
-                            selected[canonical_name] = selected.get(
-                                canonical_name, 0) + 1
+                            new_qty = selected.get(canonical_name, 0) + 1
+                            selected[canonical_name] = new_qty
+                            _sync_item_widgets(canonical_name, True, new_qty)
                             st.session_state[f"groc_open_cat_{target_cat}"] = True
 
                         elif rem_clicked:
@@ -324,6 +383,7 @@ def render_catalog(data, active_store: str):
                                 (k for k in selected if k.lower() == clean_name.lower()), None)
                             if sel_match:
                                 selected.pop(sel_match, None)
+                                _sync_item_widgets(sel_match, False)
 
                         save_data(data)
                         st.rerun()
@@ -342,7 +402,6 @@ def render_catalog(data, active_store: str):
         if visible_items:
             matched_cats.append((cat, visible_items))
 
-    changed = False
     with st.container(key="catalog_box", border=True):
         if not matched_cats:
             st.caption(
@@ -359,41 +418,40 @@ def render_catalog(data, active_store: str):
                 st.session_state.setdefault(cat_open_key, False)
                 is_expanded = True if query else st.session_state[cat_open_key]
 
-                # Static label keeps expander open across reruns once clicked
                 with st.expander(f"{cat_icon} {category}", expanded=is_expanded):
                     for item in items:
-                        was_checked = item in selected
+                        is_selected = item in selected
                         icon = get_item_icon(item, category, item_icons)
+                        chk_key = f"groc_chk_{category}_{item}"
+                        qty_key = f"groc_qty_{category}_{item}"
+
+                        st.session_state[chk_key] = is_selected
+                        if is_selected:
+                            st.session_state[qty_key] = int(
+                                selected.get(item, 1))
+
                         c_chk, c_qty = st.columns(
                             [3.4, 0.8], gap="small", vertical_alignment="center")
-                        checked = c_chk.checkbox(
-                            f"{icon} {item}", value=was_checked, key=f"groc_chk_{category}_{item}")
+                        c_chk.checkbox(
+                            f"{icon} {item}",
+                            key=chk_key,
+                            on_change=_on_toggle_item,
+                            args=(category, item),
+                        )
 
-                        if checked and not was_checked:
-                            selected[item] = 1
-                            st.session_state[cat_open_key] = True
-                            changed = True
-                        elif not checked and was_checked:
-                            del selected[item]
-                            st.session_state[cat_open_key] = True
-                            changed = True
-
-                        if checked:
-                            qty = c_qty.number_input(
-                                f"Qty for {item}", min_value=1, max_value=99,
-                                value=selected.get(item, 1), step=1,
-                                label_visibility="collapsed", key=f"groc_qty_{category}_{item}"
+                        if is_selected:
+                            c_qty.number_input(
+                                f"Qty for {item}",
+                                min_value=1,
+                                max_value=99,
+                                step=1,
+                                label_visibility="collapsed",
+                                key=qty_key,
+                                on_change=_on_qty_change,
+                                args=(category, item),
                             )
-                            if qty != selected.get(item):
-                                selected[item] = qty
-                                st.session_state[cat_open_key] = True
-                                changed = True
 
     components.html(LIVE_FILTER_JS, height=0)
-
-    if changed:
-        save_data(data)
-        st.rerun()
 
 
 def main():
